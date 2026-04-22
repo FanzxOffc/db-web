@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Update Database Delta</title>
+    <style>
+        body { font-family: sans-serif; display: flex; justify-content: center; padding: 50px; background-color: #f4f4f9; }
+        .container { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); width: 300px; }
+        input { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        button { width: 100%; padding: 10px; background-color: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:disabled { background-color: #ccc; }
+        #status { margin-top: 15px; font-size: 0.9em; text-align: center; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h3>Tambah Nomor</h3>
+    <input type="text" id="phoneInput" placeholder="Contoh: 628xxx">
+    <button id="btnTambah" onclick="tambahNomor()">Konfirmasi & Tambah</button>
+    <div id="status"></div>
+</div>
+
+<script>
+    const CONFIG = {
+        token: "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",
+        owner: "FanzxOffc",
+        repo: "Delta-Database",
+        path: "db.json"
+    };
+
+    async function tambahNomor() {
+        const input = document.getElementById('phoneInput');
+        const status = document.getElementById('status');
+        const btn = document.getElementById('btnTambah');
+        const nomorBaru = input.value.trim();
+
+        if (!nomorBaru) return alert("Masukkan nomor terlebih dahulu!");
+
+        btn.disabled = true;
+        status.innerText = "Menghubungi GitHub...";
+
+        try {
+            // 1. Ambil data file db.json saat ini untuk mendapatkan SHA dan konten lama
+            const url = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.repo}/contents/${CONFIG.path}`;
+            const response = await fetch(url, {
+                headers: { "Authorization": `token ${CONFIG.token}` }
+            });
+
+            if (!response.ok) throw new Error("Gagal mengambil data dari GitHub.");
+
+            const data = await response.json();
+            const sha = data.sha;
+            // Decode konten Base64 ke string, lalu parse ke Array
+            let contentArray = JSON.parse(atob(data.content));
+
+            // 2. Tambahkan nomor baru ke array
+            if (contentArray.includes(nomorBaru)) {
+                status.innerText = "Nomor sudah ada di database!";
+                btn.disabled = false;
+                return;
+            }
+            contentArray.push(nomorBaru);
+
+            // 3. Kirim update kembali ke GitHub
+            const updateResponse = await fetch(url, {
+                method: "PUT",
+                headers: {
+                    "Authorization": `token ${CONFIG.token}`,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    message: `Tambah nomor ${nomorBaru} via Website`,
+                    content: btoa(JSON.stringify(contentArray, null, 2)), // Encode ke Base64
+                    sha: sha
+                })
+            });
+
+            if (updateResponse.ok) {
+                status.style.color = "green";
+                status.innerText = "Berhasil ditambahkan!";
+                input.value = "";
+            } else {
+                throw new Error("Gagal mengupdate file.");
+            }
+
+        } catch (error) {
+            status.style.color = "red";
+            status.innerText = "Error: " + error.message;
+        } finally {
+            btn.disabled = false;
+        }
+    }
+</script>
+
+</body>
+</html>
